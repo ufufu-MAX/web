@@ -330,16 +330,16 @@
      C. World 3: 2D Physics Gravity Tech Stickers ('stickers')
      ======================================================================== */
   const STICKER_PRESETS = [
-    { label: '20 y.o.', bg: '#FF4D1C', fg: '#FFFFFF', shape: 'pill' },
-    { label: 'STM32', bg: '#2952FF', fg: '#FFFFFF', shape: 'pill' },
-    { label: 'C / C++', bg: '#0D0E10', fg: '#FFFFFF', shape: 'pill' },
-    { label: 'RTOS', bg: '#00C97E', fg: '#091410', shape: 'pill' },
-    { label: 'SHANGHAI', bg: '#FFD43B', fg: '#14130D', shape: 'pill' },
-    { label: 'CAN BUS', bg: '#7C3AED', fg: '#FFFFFF', shape: 'pill' },
+    { label: 'ufufu', bg: '#FF4D1C', fg: '#FFFFFF', shape: 'pill' },
+    { label: 'PLAY!', bg: '#2952FF', fg: '#FFFFFF', shape: 'pill' },
+    { label: 'GG EZ', bg: '#0D0E10', fg: '#FFFFFF', shape: 'pill' },
+    { label: 'WIN ★', bg: '#00C97E', fg: '#091410', shape: 'pill' },
+    { label: 'HELLO', bg: '#FFD43B', fg: '#14130D', shape: 'pill' },
+    { label: 'ARCADE', bg: '#7C3AED', fg: '#FFFFFF', shape: 'pill' },
     { label: '⚡', bg: '#FF4D1C', fg: '#FFFFFF', shape: 'circle' },
     { label: '★', bg: '#2952FF', fg: '#FFFFFF', shape: 'circle' },
-    { label: 'PCB', bg: '#0EA5E9', fg: '#FFFFFF', shape: 'pill' },
-    { label: 'BUILD', bg: '#16171A', fg: '#00E599', shape: 'pill' },
+    { label: 'FUN', bg: '#0EA5E9', fg: '#FFFFFF', shape: 'pill' },
+    { label: 'COOL', bg: '#16171A', fg: '#00E599', shape: 'pill' },
   ];
 
   const stickers = [];
