@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-world="grid">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="description" content="UFUFU MAX — 20岁的嵌入式与数字造物交互式个人游乐场。">
+  <title>UFUFU MAX // 20 y.o. Playground</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230d0e10'/%3E%3Ctext x='8.5' y='22.5' fill='%23ffffff' font-family='monospace' font-size='18' font-weight='800'%3EU%3C/text%3E%3Ccircle cx='24' cy='8' r='4' fill='%23ff4d1c'/%3E%3C/svg%3E">
+  <script>
+    try {
+      if (localStorage.getItem('ufufu-theme-v4') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+      var w = localStorage.getItem('ufufu-world-v4');
+      if (w === 'grid' || w === 'liquid' || w === 'stickers') {
+        document.documentElement.dataset.world = w;
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script src="playground.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Live Full-Viewport Interactive Stage -->
+  <canvas id="gl-stage" class="stage-layer" aria-hidden="true"></canvas>
+  <canvas id="fx-stage" class="stage-layer" aria-hidden="true"></canvas>
+
+  <!-- Magnetic Cursor Ring (Desktop Pointer) -->
+  <div id="cursor-halo" class="cursor-halo" aria-hidden="true"></div>
+
+  <!-- Fast Kinetic Boot Splash -->
+  <div id="boot-splash" class="boot-splash" role="dialog" aria-label="开场加载动画">
+    <span class="boot-pill">⚡ SHANGHAI · 20 Y.O. LAB</span>
+    <p class="boot-title">UFUFU MAX<span>.</span></p>
+    <div class="boot-bar-wrap">
+      <div class="boot-bar"><div id="boot-fill" class="boot-bar-fill"></div></div>
+      <div class="boot-meta">
+        <span>LOADING PLAYGROUND</span>
+        <span id="boot-pct">00%</span>
+      </div>
+    </div>
+    <button id="boot-skip" class="boot-skip" type="button">SKIP →</button>
+  </div>
+
+  <!-- Bottom-Anchored Toast (Never overlaps Mobile Top Nav) -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Floating Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand-btn" href="#home" data-go-view="home" aria-label="返回 UFUFU MAX 主页">
+          <span class="brand-square" aria-hidden="true">U</span>
+          <span class="brand-label">UFUFU MAX</span>
+          <span class="age-tag">20</span>
+        </a>
+
+        <nav class="nav-rail" aria-label="主导航">
+          <button class="nav-btn is-active" type="button" data-go-view="home" aria-current="page">主页</button>
+          <button class="nav-btn" type="button" data-go-view="projects">作品</button>
+          <button class="nav-btn" type="button" data-go-view="notes">随记</button>
+          <button class="nav-btn" type="button" data-go-view="about">关于</button>
+        </nav>
+
+        <div class="top-actions">
+          <button id="theme-toggle" class="icon-pill" type="button" aria-pressed="false">☾ 暗夜</button>
+          <button class="icon-pill icon-pill--pop" type="button" data-open-contact>联系我 ↗</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-stage">
+      <!-- ==================== PANE 1: HOME BENTO PLAYGROUND ==================== -->
+      <section id="pane-home" class="view-pane is-active" aria-label="主页">
+        <div class="home-bento">
+          <!-- Hero Identity Tile -->
+          <div class="bento-card cell-hero">
+            <div class="hero-status-row">
+              <span class="status-chip"><i aria-hidden="true"></i>ONLINE · 正在折腾软硬件</span>
+              <span id="shanghai-clock" class="clock-pill">SHANGHAI --:--:--</span>
+            </div>
+
+            <div>
+              <h1 class="hero-headline">
+                Hi, 我是 <span class="pop-word">ufufu-MAX</span>
+                <button id="age-sticker" class="age-sticker" type="button" title="点我放彩纸！">20 y.o. ⚡</button>
+              </h1>
+
+              <div class="slogan-roller" style="margin-top: 10px;">
+                <p class="slogan-line is-current">把代码写进真实世界，也做点好玩的小交互</p>
+                <p class="slogan-line">从 STM32 寄存器到 RTOS，一边踩坑一边进化</p>
+                <p class="slogan-line">20岁，保持好奇、保持动手、拒绝无聊</p>
+              </div>
+            </div>
+
+            <p class="hero-bio">
+              欢迎来我的数字游乐场。点空白处发射波纹，或用底部控制台切换 <strong>WebGL 液态极光</strong> 与 <strong>重力贴纸</strong>。
+            </p>
+
+            <div class="hero-btns">
+              <button class="btn btn-primary" type="button" data-go-view="projects">看我在做什么 ↗</button>
+              <button class="btn" type="button" data-copy="https://github.com/ufufu-MAX">复制 GitHub</button>
+              <a class="btn btn-ghost-sm mono" href="https://github.com/ufufu-MAX" target="_blank" rel="noreferrer">github.com/ufufu-MAX ↗</a>
+            </div>
+          </div>
+
+          <!-- Playable 8x8 LED Pixel Matrix Toy Tile -->
+          <div class="bento-card cell-matrix" data-no-tilt="true">
+            <div class="card-kicker">
+              <span>PLAY ME // 8×8 LED 像素板</span>
+              <span style="color: var(--coral);">可拖动涂鸦</span>
+            </div>
+
+            <div class="matrix-chassis">
+              <div id="led-grid" class="led-grid" role="group" aria-label="可手绘 8x8 LED 像素点阵"></div>
+            </div>
+
+            <div class="matrix-controls">
+              <div class="mini-pill-group">
+                <button class="mini-chip is-active" type="button" data-matrix-preset="twenty">20</button>
+                <button class="mini-chip" type="button" data-matrix-preset="bolt">⚡</button>
+                <button class="mini-chip" type="button" data-matrix-preset="heart">♥</button>
+                <button class="mini-chip" type="button" data-matrix-preset="u">U</button>
+              </div>
+              <button id="matrix-clear" class="mini-chip" type="button">清空画板</button>
+            </div>
+          </div>
+
+          <!-- Interactive Tech Stack Pill Tile -->
+          <div class="bento-card cell-stack">
+            <div class="card-kicker">
+              <span>TECH STACK // 点标签看近况</span>
+              <span>EMBEDDED × WEB</span>
+            </div>
+
+            <div class="stack-pills">
+              <button class="stack-pill is-active" type="button" data-stack-pill="STM32">STM32</button>
+              <button class="stack-pill" type="button" data-stack-pill="C / C++">C / C++</button>
+              <button class="stack-pill" type="button" data-stack-pill="RTOS">RTOS</button>
+              <button class="stack-pill" type="button" data-stack-pill="CAN Bus">CAN Bus</button>
+              <button class="stack-pill" type="button" data-stack-pill="USB">USB</button>
+              <button class="stack-pill" type="button" data-stack-pill="硬件调试">硬件调试</button>
+              <button class="stack-pill" type="button" data-stack-pill="WebGL">WebGL</button>
+            </div>
+
+            <div class="stack-quote">
+              <strong id="stack-quote-tag">STM32</strong>
+              <span id="stack-quote-text">正在啃千页参考手册，目标是把时钟树、DMA 和定时器彻底玩明白。</span>
+            </div>
+          </div>
+
+          <!-- Live Synced Learning Notes Tile -->
+          <div class="bento-card cell-notes" data-go-view="notes" role="button" tabindex="0" aria-label="打开学习随记">
+            <div class="card-kicker">
+              <span>FIELD NOTES // 随记</span>
+              <span style="color: var(--cobalt);">共 <span data-notes-count>01</span> 篇 →</span>
+            </div>
+
+            <div class="note-preview-box">
+              <span id="home-note-meta" class="mono" style="font-size: 11px; color: var(--ink-muted);">学习笔记 · 2026/11/10</span>
+              <h4 id="home-note-title">从这里开始记录</h4>
+              <p id="home-note-body">每一次实践与思考，都是下一次进步的起点。之后可以在这里记下概念、实验结果和问题排查过程。</p>
+            </div>
+
+            <div class="card-kicker">
+              <span>LOCAL STORAGE · JSON 备份</span>
+              <span style="color: var(--ink);">点我记一笔 ↗</span>
+            </div>
+          </div>
+
+          <!-- Tactile Arcade Charge Button Tile -->
+          <div class="bento-card cell-vibe" data-no-tilt="true">
+            <div class="card-kicker">
+              <span>VIBE CHECK</span>
+              <span>SH · 2026</span>
+            </div>
+
+            <div>
+              <div id="vibe-count" class="vibe-count">20</div>
+              <div class="vibe-sub">给我的实验台充点电</div>
+            </div>
+
+            <button id="arcade-btn" class="arcade-btn" type="button">
+              ⚡ 充点电！
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PANE 2: PROJECTS ==================== -->
+      <section id="pane-projects" class="view-pane" aria-label="作品与实验">
+        <div class="pane-head">
+          <div>
+            <span class="card-kicker" style="justify-content: flex-start; color: var(--cobalt);">01 / PROJECTS &amp; LABS</span>
+            <h2>正在折腾的作品与实验</h2>
+          </div>
+          <p>点击任意卡片查看架构拆解与源码入口；涵盖硬件底层主线与这套轻量交互引擎。</p>
+        </div>
+
+        <div class="filter-row" role="group" aria-label="按类别筛选作品">
+          <button class="filter-pill is-active" type="button" data-project-filter="all">全部</button>
+          <button class="filter-pill" type="button" data-project-filter="hardware">硬件与底层</button>
+          <button class="filter-pill" type="button" data-project-filter="protocol">通信与总线</button>
+          <button class="filter-pill" type="button" data-project-filter="interactive">交互与前端</button>
+        </div>
+
+        <div id="projects-grid" class="projects-grid"></div>
+      </section>
+
+      <!-- ==================== PANE 3: NOTES LOGBOOK ==================== -->
+      <section id="pane-notes" class="view-pane" aria-label="学习随记">
+        <div class="pane-head">
+          <div>
+            <span class="card-kicker" style="justify-content: flex-start; color: var(--cobalt);">02 / FIELD LOGBOOK · 共 <span data-notes-count>01</span> 篇</span>
+            <h2>学习与踩坑随记</h2>
+          </div>
+          <p>保存在浏览器本地（兼容历史记录），随时搜关键词、按主题筛选，也支持 JSON 一键导入导出。</p>
+        </div>
+
+        <div class="notes-grid">
+          <div class="bento-card" data-no-tilt="true">
+            <div class="notes-toolbar">
+              <label class="sr-only" for="note-search">搜索随记</label>
+              <input id="note-search" class="field-input" style="flex: 1; min-width: 180px;" type="search" placeholder="搜索标题、关键词或排查过程…">
+              <button id="notes-export" class="btn btn-ghost-sm" type="button">导出 JSON</button>
+              <button id="notes-import" class="btn btn-ghost-sm" type="button">导入备份</button>
+              <input id="notes-import-file" type="file" accept="application/json,.json" hidden>
+            </div>
+
+            <div id="note-filters" class="filter-row" role="group" aria-label="按主题筛选"></div>
+            <div id="notes-list" class="notes-list" aria-live="polite"></div>
+          </div>
+
+          <div class="bento-card" data-no-tilt="true">
+            <div class="card-kicker" style="margin-bottom: 12px;">
+              <span style="color: var(--coral);">NEW NOTE</span>
+              <span>Ctrl + Enter 快捷保存</span>
+            </div>
+            <h3 style="margin: 0 0 14px; font-size: 19px; font-weight: 800;">写下今天推进了什么</h3>
+
+            <form id="note-form" class="form-stack">
+              <div>
+                <label class="form-label" for="note-title">标题</label>
+                <input id="note-title" name="title" class="field-input" type="text" required maxlength="80" placeholder="例如：调通 UART 空闲中断 + DMA 接收">
+              </div>
+
+              <div class="form-pair">
+                <div>
+                  <label class="form-label" for="note-date">日期</label>
+                  <input id="note-date" name="date" class="field-input" type="date" required>
+                </div>
+                <div>
+                  <label class="form-label" for="note-topic">主题</label>
+                  <select id="note-topic" name="topic" class="field-select">
+                    <option value="STM32">STM32</option>
+                    <option value="C 语言">C 语言</option>
+                    <option value="RTOS">RTOS</option>
+                    <option value="硬件调试">硬件调试</option>
+                    <option value="学习笔记">学习笔记</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label" for="note-body">内容</label>
+                <textarea id="note-body" name="body" class="field-textarea" required maxlength="1600" placeholder="现象是什么？怎么排查的？最后学到了什么？"></textarea>
+              </div>
+
+              <button class="btn btn-primary" type="submit" style="width: 100%;">保存这条随记 ↗</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PANE 4: ABOUT ==================== -->
+      <section id="pane-about" class="view-pane" aria-label="关于我">
+        <div class="pane-head">
+          <div>
+            <span class="card-kicker" style="justify-content: flex-start; color: var(--coral);">03 / ABOUT ME · 20 Y.O.</span>
+            <h2>保持好奇，保持动手。</h2>
+          </div>
+          <p>20岁，坐标上海。对硬件、底层代码和一切有生命力的交互都抱有强烈兴趣。</p>
+        </div>
+
+        <div class="about-bento">
+          <div class="bento-card" style="display: grid; gap: 16px;">
+            <p style="margin: 0; font-size: 14.5px; color: var(--ink-soft); line-height: 1.8;">
+              你好，我是 <strong style="color: var(--ink);">ufufu-MAX</strong>。我正在深入学习嵌入式系统开发，喜欢从电路和代码两端同时拆解一个系统怎么工作。
+            </p>
+            <p style="margin: 0; font-size: 14.5px; color: var(--ink-soft); line-height: 1.8;">
+              我不喜欢把个人网站做成冷冰冰的简历页，所以把它搭成了一个随时可以点着玩、涂鸦像素板、扔贴纸、记笔记的小游乐场。
+            </p>
+
+            <div style="display: grid; gap: 10px;">
+              <div class="principle-card">
+                <span>01</span>
+                <div>
+                  <strong>先做出一个能验证的版本</strong>
+                  <small>把问题拆小，尽早在真实硬件或可运行的原型里跑通最小闭环。</small>
+                </div>
+              </div>
+              <div class="principle-card">
+                <span>02</span>
+                <div>
+                  <strong>写清楚为什么这样做</strong>
+                  <small>记录关键取舍与踩过的坑，让每一次调试都能帮到未来的自己。</small>
+                </div>
+              </div>
+              <div class="principle-card">
+                <span>03</span>
+                <div>
+                  <strong>把经验整理成可以分享的内容</strong>
+                  <small>源码、项目复盘与零散笔记，都值得被清楚而真诚地呈现。</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: grid; gap: 16px;">
+            <div class="bento-card" style="display: grid; gap: 12px;">
+              <span class="card-kicker" style="color: var(--cobalt);">SERVER SPEC // 本站跑在哪里</span>
+              <h3 style="margin: 0; font-size: 18px; font-weight: 800;">0.5 vCPU · 1GB RAM · 20GB SSD</h3>
+              <p style="margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.7;">
+                零后端框架、零数据库、零外部大图依赖。全部物理点阵与 WebGL 着色器都在浏览器端运行，小配置云服务器也能丝滑秒开。
+              </p>
+              <div class="tag-row">
+                <span class="tag-chip">Nginx Alpine</span>
+                <span class="tag-chip">Gzip ~30 KB</span>
+                <span class="tag-chip">~12 MB RAM</span>
+              </div>
+            </div>
+
+            <div class="bento-card" style="display: grid; gap: 14px;">
+              <span class="card-kicker" style="color: var(--coral);">SAY HI // 欢迎来聊</span>
+              <h3 style="margin: 0; font-size: 19px; font-weight: 800;">有想法，随时来 GitHub 找我</h3>
+              <div class="tag-row">
+                <span class="tag-chip">项目复盘</span>
+                <span class="tag-chip">技术交流</span>
+                <span class="tag-chip">共同学习</span>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                <a class="btn btn-primary" href="https://github.com/ufufu-MAX" target="_blank" rel="noreferrer">打开 GitHub ↗</a>
+                <button class="btn" type="button" data-copy="https://github.com/ufufu-MAX">复制链接</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Bottom Playful Interactive Dock -->
+  <div class="dock-wrap">
+    <div class="dock-shell" role="toolbar" aria-label="交互画布控制台">
+      <button class="dock-btn is-active" type="button" data-world-btn="grid" aria-pressed="true">磁力点阵</button>
+      <button class="dock-btn" type="button" data-world-btn="liquid" aria-pressed="false">液态极光</button>
+      <button class="dock-btn" type="button" data-world-btn="stickers" aria-pressed="false">重力贴纸</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button id="dock-action" class="dock-btn dock-btn--fun" type="button">⚡ 发射波纹</button>
+      <button id="dock-sfx" class="dock-btn" type="button" aria-pressed="false">🔇 音效</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button id="dock-replay" class="dock-btn" type="button">↺ 重播开场</button>
+      <button id="dock-zen" class="dock-btn" type="button">✨ 玩纯画布</button>
+    </div>
+  </div>
+
+  <!-- Project Detail Modal (Native hidden attribute) -->
+  <div id="project-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pm-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span id="pm-kicker" class="card-kicker" style="color: var(--cobalt);">01 / PROJECT</span>
+          <h3 id="pm-title">项目详情</h3>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭窗口">×</button>
+      </div>
+      <p id="pm-desc" style="margin: 0 0 16px; font-size: 14px; color: var(--ink-soft); line-height: 1.78;"></p>
+      <div id="pm-tags" class="tag-row" style="margin-bottom: 20px;"></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a id="pm-repo" class="btn btn-primary" href="https://github.com/ufufu-MAX" target="_blank" rel="noreferrer">前往 GitHub ↗</a>
+        <button class="btn" type="button" data-close-modal>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Contact Modal (Native hidden attribute) -->
+  <div id="contact-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cm-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="card-kicker" style="color: var(--coral);">OPEN CHANNEL · SHANGHAI</span>
+          <h3 id="cm-title">找到 UFUFU MAX</h3>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭联系窗口">×</button>
+      </div>
+      <p style="margin: 0 0 16px; font-size: 14px; color: var(--ink-soft); line-height: 1.75;">
+        欢迎一起交流嵌入式开发、调试踩坑、开源想法或有趣的交互实验！最方便找到我的方式是 GitHub：
+      </p>
+      <div class="tag-row" style="margin-bottom: 20px;">
+        <span class="tag-chip">项目复盘</span>
+        <span class="tag-chip">技术交流</span>
+        <span class="tag-chip">共同学习</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a class="btn btn-primary" href="https://github.com/ufufu-MAX" target="_blank" rel="noreferrer">打开 GitHub 主页 ↗</a>
+        <button class="btn" type="button" data-copy="https://github.com/ufufu-MAX">复制 github.com/ufufu-MAX</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
