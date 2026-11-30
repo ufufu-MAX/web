@@ -1,16 +1,17 @@
 /* ==========================================================================
    app.js — ufufu Personal Space & Arcade Controller
-   Boot Splash · Web Audio Retro SFX · Router · Quick Launch · Contact Copy
+   Rich Zero-Asset Web Audio Synth Suite · Boot Splash · Router · Contact
    ========================================================================== */
 (() => {
   'use strict';
 
   const THEME_KEY = 'ufufu-theme-v4';
   const VIBE_KEY = 'ufufu-vibe-count-v5';
+  const SFX_KEY = 'ufufu-sfx-v2';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ========================================================================
-     1. Toast & Zero-Asset Web Audio Retro Arcade SFX
+     1. Toast Feedback
      ======================================================================== */
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
@@ -25,61 +26,254 @@
     }, 2300);
   }
 
-  let sfxEnabled = false;
-  let audioCtx = null;
+  /* ========================================================================
+     2. Rich Zero-Asset Web Audio Synthesizer Suite (18+ Distinct SFX)
+     ======================================================================== */
+  let sfxEnabled = true;
+  try {
+    const savedSfx = localStorage.getItem(SFX_KEY);
+    if (savedSfx === 'off') sfxEnabled = false;
+  } catch {
+    // default on
+  }
 
-  function tone(freq, duration, type, gainVal, delay) {
-    if (!sfxEnabled) return;
+  let audioCtx = null;
+  let noiseBuf = null;
+  let lastHoverAt = 0;
+  let lastBounceAt = 0;
+  let vibeCombo = 0;
+  let vibeComboTimer = null;
+
+  function ensureAudio() {
+    if (!sfxEnabled) return null;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      if (!AC) return null;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const startAt = audioCtx.currentTime + (delay || 0);
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function getNoiseBuffer(ac) {
+    if (noiseBuf) return noiseBuf;
+    const len = Math.floor(ac.sampleRate * 0.12);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+    noiseBuf = buf;
+    return buf;
+  }
+
+  function tone(fStart, fEnd, duration, type, gainVal, delay) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime + (delay || 0);
+      const dur = duration || 0.08;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
       osc.type = type || 'triangle';
-      osc.frequency.setValueAtTime(freq, startAt);
-      gain.gain.setValueAtTime(gainVal || 0.06, startAt);
-      gain.gain.exponentialRampToValueAtTime(0.0008, startAt + (duration || 0.08));
+      osc.frequency.setValueAtTime(fStart, t0);
+      if (fEnd && fEnd !== fStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), t0 + dur);
+      }
+      const peak = gainVal || 0.06;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(peak, t0 + Math.min(0.012, dur * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(startAt);
-      osc.stop(startAt + (duration || 0.08));
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
     } catch {
       // ignore
     }
   }
 
+  function noiseBurst(duration, cutoffHz, gainVal, delay) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime + (delay || 0);
+      const src = ac.createBufferSource();
+      src.buffer = getNoiseBuffer(ac);
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(cutoffHz || 1600, t0);
+      filter.Q.setValueAtTime(1.4, t0);
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(gainVal || 0.04, t0);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + (duration || 0.045));
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      src.start(t0);
+      src.stop(t0 + (duration || 0.045) + 0.01);
+    } catch {
+      // ignore
+    }
+  }
+
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+
   const sfx = {
-    click: () => tone(520, 0.055, 'triangle', 0.05),
-    pop: () => {
-      tone(440, 0.07, 'sine', 0.07, 0);
-      tone(660, 0.1, 'triangle', 0.06, 0.045);
+    // 1. UI & Navigation SFX
+    hover: () => {
+      const now = performance.now();
+      if (now - lastHoverAt < 55) return;
+      lastHoverAt = now;
+      tone(1180, 1320, 0.024, 'sine', 0.016, 0);
     },
+    click: () => {
+      noiseBurst(0.022, 2400, 0.028, 0);
+      tone(540, 410, 0.048, 'triangle', 0.045, 0);
+    },
+    tab: () => {
+      tone(440, 523, 0.055, 'sine', 0.042, 0);
+      tone(659, 784, 0.075, 'triangle', 0.042, 0.035);
+    },
+    modalOpen: () => {
+      tone(392, 523, 0.08, 'sine', 0.045, 0);
+      tone(587, 784, 0.11, 'triangle', 0.045, 0.045);
+    },
+    modalClose: () => {
+      tone(640, 390, 0.085, 'sine', 0.04, 0);
+    },
+    themeDay: () => {
+      tone(523.25, 523.25, 0.09, 'sine', 0.045, 0);
+      tone(659.25, 659.25, 0.1, 'sine', 0.045, 0.05);
+      tone(783.99, 1046.5, 0.14, 'triangle', 0.05, 0.1);
+    },
+    themeDark: () => {
+      tone(523.25, 392, 0.11, 'sine', 0.045, 0);
+      tone(392, 261.63, 0.15, 'triangle', 0.045, 0.06);
+    },
+    copy: () => {
+      tone(1046.5, 1046.5, 0.06, 'sine', 0.045, 0);
+      tone(1567.98, 1567.98, 0.13, 'triangle', 0.05, 0.055);
+    },
+    boot: () => {
+      tone(523.25, 523.25, 0.07, 'triangle', 0.05, 0);
+      tone(659.25, 659.25, 0.07, 'triangle', 0.05, 0.06);
+      tone(783.99, 783.99, 0.08, 'triangle', 0.05, 0.12);
+      tone(1046.5, 1046.5, 0.22, 'sine', 0.06, 0.18);
+    },
+    zen: () => {
+      tone(330, 330, 0.22, 'sine', 0.038, 0);
+      tone(495, 495, 0.26, 'sine', 0.032, 0.04);
+    },
+    pop: () => {
+      tone(420, 620, 0.065, 'sine', 0.06, 0);
+      tone(660, 880, 0.085, 'triangle', 0.05, 0.04);
+    },
+
+    // 2. Interactive Background & Toy SFX
+    wave: () => {
+      tone(320, 840, 0.16, 'sine', 0.05, 0);
+      tone(640, 1180, 0.12, 'triangle', 0.025, 0.04);
+    },
+    liquid: () => {
+      tone(440, 660, 0.14, 'sine', 0.04, 0);
+      tone(554, 880, 0.16, 'sine', 0.035, 0.05);
+      tone(659, 1108, 0.18, 'triangle', 0.03, 0.1);
+    },
+    stickerDrop: () => {
+      tone(290, 620, 0.09, 'sine', 0.055, 0);
+      tone(620, 480, 0.07, 'triangle', 0.035, 0.06);
+    },
+    stickerBounce: (strength) => {
+      const now = performance.now();
+      if (now - lastBounceAt < 65) return;
+      lastBounceAt = now;
+      const g = Math.min(0.045, 0.015 + (strength || 0.4) * 0.03);
+      tone(210 + Math.random() * 70, 130, 0.045, 'sine', g, 0);
+    },
+    confetti: (comboStep) => {
+      const idx = Math.min(PENTATONIC.length - 1, comboStep || 0);
+      const base = PENTATONIC[idx];
+      noiseBurst(0.04, 3200, 0.035, 0);
+      tone(base, base * 1.25, 0.08, 'triangle', 0.055, 0);
+      tone(base * 1.5, base * 1.5, 0.11, 'sine', 0.045, 0.045);
+    },
+
+    // 3. Arcade Game SFX
     jump: () => {
-      tone(340, 0.06, 'square', 0.035, 0);
-      tone(580, 0.08, 'square', 0.03, 0.04);
+      tone(230, 640, 0.11, 'square', 0.032, 0);
+    },
+    spring: () => {
+      tone(190, 960, 0.22, 'sawtooth', 0.036, 0);
+      tone(380, 1280, 0.18, 'sine', 0.04, 0.03);
     },
     coin: () => {
-      tone(988, 0.06, 'square', 0.035, 0);
-      tone(1318, 0.12, 'square', 0.035, 0.055);
+      tone(987.77, 987.77, 0.06, 'square', 0.032, 0);
+      tone(1318.51, 1318.51, 0.15, 'square', 0.032, 0.055);
+    },
+    bump: () => {
+      tone(160, 75, 0.075, 'triangle', 0.065, 0);
+      noiseBurst(0.03, 700, 0.03, 0);
+    },
+    stomp: () => {
+      tone(420, 150, 0.06, 'square', 0.04, 0);
+      tone(520, 760, 0.075, 'triangle', 0.045, 0.045);
+    },
+    powerup: () => {
+      const notes = [523, 659, 784, 1046, 1318, 1568];
+      notes.forEach((n, i) => tone(n, n, 0.07, 'square', 0.028, i * 0.045));
+    },
+    shieldHit: () => {
+      tone(780, 320, 0.14, 'sawtooth', 0.045, 0);
+      tone(520, 200, 0.16, 'triangle', 0.04, 0.06);
+    },
+    checkpoint: () => {
+      tone(587.33, 587.33, 0.08, 'triangle', 0.05, 0);
+      tone(880, 880, 0.08, 'triangle', 0.05, 0.075);
+      tone(1174.66, 1174.66, 0.18, 'sine', 0.055, 0.15);
+    },
+    brick: (combo) => {
+      const f = PENTATONIC[Math.min(PENTATONIC.length - 1, Math.max(0, (combo || 1) - 1))];
+      tone(f, f * 1.08, 0.065, 'square', 0.03, 0);
     },
     crash: () => {
-      tone(180, 0.12, 'sawtooth', 0.06, 0);
-      tone(110, 0.18, 'sawtooth', 0.05, 0.08);
+      tone(380, 240, 0.09, 'sawtooth', 0.048, 0);
+      tone(240, 150, 0.12, 'sawtooth', 0.048, 0.085);
+      tone(150, 78, 0.22, 'sawtooth', 0.05, 0.19);
     },
     win: () => {
-      tone(523, 0.08, 'triangle', 0.06, 0);
-      tone(659, 0.08, 'triangle', 0.06, 0.08);
-      tone(784, 0.08, 'triangle', 0.06, 0.16);
-      tone(1046, 0.18, 'triangle', 0.07, 0.24);
+      const melody = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.08, 0.16, 0.24, 0.36, 0.45];
+      const durs = [0.08, 0.08, 0.08, 0.11, 0.08, 0.28];
+      melody.forEach((n, i) => tone(n, n, durs[i], 'triangle', 0.058, times[i]));
     },
   };
   window.UfufuSfx = sfx;
 
+  // Unlock AudioContext silently on first user gesture
+  const unlockOnce = () => {
+    ensureAudio();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
+
+  // Subtle hover micro-tick on major interactive controls
+  document.addEventListener(
+    'pointerover',
+    (e) => {
+      if (e.target.closest('.nav-btn, .dock-btn, .game-tab, .quick-game-row, .world-chip-btn, .stage-pill')) {
+        sfx.hover();
+      }
+    },
+    { passive: true }
+  );
+
   /* ========================================================================
-     2. Snappy Boot Splash + Replay
+     3. Snappy Boot Splash + Replay
      ======================================================================== */
   const bootEl = document.getElementById('boot-splash');
   const bootFill = document.getElementById('boot-fill');
@@ -94,8 +288,9 @@
     bootEl.setAttribute('aria-hidden', 'true');
   }
 
-  function runBoot() {
+  function runBoot(withSound) {
     if (!bootEl) return;
+    if (withSound) sfx.boot();
     bootEl.classList.remove('is-done');
     bootEl.setAttribute('aria-hidden', 'false');
     const start = performance.now();
@@ -111,12 +306,17 @@
     bootRaf = window.requestAnimationFrame(step);
   }
 
-  if (bootSkip) bootSkip.addEventListener('click', finishBoot);
+  if (bootSkip) {
+    bootSkip.addEventListener('click', () => {
+      sfx.click();
+      finishBoot();
+    });
+  }
   if (reducedMotion) finishBoot();
-  else runBoot();
+  else runBoot(false);
 
   /* ========================================================================
-     3. Theme Switch (Day Studio <-> Night Mode)
+     4. Theme Switch (Day Studio <-> Night Mode)
      ======================================================================== */
   const root = document.documentElement;
   const themeBtn = document.getElementById('theme-toggle');
@@ -151,15 +351,16 @@
 
   if (themeBtn) {
     themeBtn.addEventListener('click', () => {
-      sfx.click();
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') sfx.themeDark();
+      else sfx.themeDay();
       setTheme(next, true);
       showToast(next === 'dark' ? '已切换至暗夜模式' : '已切换至日间模式');
     });
   }
 
   /* ========================================================================
-     4. Magnetic Cursor Halo & Subtle 3D Bento Card Tilt
+     5. Magnetic Cursor Halo & Subtle 3D Bento Card Tilt
      ======================================================================== */
   const halo = document.getElementById('cursor-halo');
   if (halo && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reducedMotion) {
@@ -220,7 +421,7 @@
   }
 
   /* ========================================================================
-     5. Live Clock & Rotating Hero Slogan
+     6. Live Clock & Rotating Hero Slogan
      ======================================================================== */
   const clockEl = document.getElementById('live-clock');
   function updateClock() {
@@ -255,7 +456,7 @@
   }
 
   /* ========================================================================
-     6. Bottom Dock References & SPA View Router (主页 / 游戏厅 / 联系我)
+     7. Bottom Dock References & SPA View Router (主页 / 游戏厅 / 联系我)
      ======================================================================== */
   const worldBtns = document.querySelectorAll('[data-world-btn]');
   const dockActionBtn = document.getElementById('dock-action');
@@ -268,6 +469,13 @@
     const zen = document.body.classList.contains('is-zen');
     dockZenBtn.classList.toggle('is-active', zen);
     dockZenBtn.textContent = zen ? '✦ 恢复界面' : '✨ 玩纯画布';
+  }
+
+  function syncSfxBtn() {
+    if (!dockSfxBtn) return;
+    dockSfxBtn.classList.toggle('is-active', sfxEnabled);
+    dockSfxBtn.setAttribute('aria-pressed', sfxEnabled ? 'true' : 'false');
+    dockSfxBtn.textContent = sfxEnabled ? '🔊 音效开' : '🔇 静音';
   }
 
   const panes = document.querySelectorAll('.view-pane');
@@ -301,16 +509,15 @@
       const target = el.dataset.goView;
       if (!target) return;
       e.preventDefault();
-      sfx.click();
+      sfx.tab();
       switchView(target, true);
     });
   });
 
-  // Direct quick-launch buttons from Home into specific mini-games
   document.querySelectorAll('[data-launch-game]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.launchGame;
-      sfx.pop();
+      sfx.powerup();
       switchView('arcade', true);
       if (window.UfufuArcade && id) {
         window.UfufuArcade.launch(id);
@@ -349,7 +556,9 @@
 
   function selectWorld(w) {
     if (!w || !window.UfufuPlayground) return;
-    sfx.pop();
+    if (w === 'liquid') sfx.liquid();
+    else if (w === 'stickers') sfx.stickerDrop();
+    else sfx.wave();
     window.UfufuPlayground.setWorld(w);
     syncDockWorld();
     showToast(WORLD_TOAST[w] || '已切换交互画布');
@@ -365,7 +574,10 @@
 
   if (dockActionBtn) {
     dockActionBtn.addEventListener('click', () => {
-      sfx.pop();
+      const cur = window.UfufuPlayground ? window.UfufuPlayground.getWorld() : 'grid';
+      if (cur === 'stickers') sfx.stickerDrop();
+      else if (cur === 'liquid') sfx.liquid();
+      else sfx.wave();
       if (window.UfufuPlayground) window.UfufuPlayground.triggerAction();
     });
   }
@@ -373,28 +585,30 @@
   if (dockSfxBtn) {
     dockSfxBtn.addEventListener('click', () => {
       sfxEnabled = !sfxEnabled;
-      dockSfxBtn.classList.toggle('is-active', sfxEnabled);
-      dockSfxBtn.setAttribute('aria-pressed', sfxEnabled ? 'true' : 'false');
-      dockSfxBtn.textContent = sfxEnabled ? '🔊 音效开' : '🔇 音效';
+      try {
+        localStorage.setItem(SFX_KEY, sfxEnabled ? 'on' : 'off');
+      } catch {
+        // ignore
+      }
+      syncSfxBtn();
       if (sfxEnabled) {
-        sfx.pop();
-        showToast('已开启复古街机合成音效');
+        sfx.boot();
+        showToast('已开启全站交互 & 街机合成音效 🔊');
       } else {
-        showToast('已静音');
+        showToast('已静音 🔇');
       }
     });
   }
 
   if (dockReplayBtn) {
     dockReplayBtn.addEventListener('click', () => {
-      sfx.click();
-      runBoot();
+      runBoot(true);
     });
   }
 
   if (dockZenBtn) {
     dockZenBtn.addEventListener('click', () => {
-      sfx.click();
+      sfx.zen();
       document.body.classList.toggle('is-zen');
       syncZenUi();
       if (document.body.classList.contains('is-zen')) {
@@ -404,14 +618,15 @@
   }
 
   syncDockWorld();
+  syncSfxBtn();
 
   /* ========================================================================
-     7. Fun Sticker Confetti & Tactile Arcade Charge Button
+     8. Fun Sticker Confetti & Combo-Pitch Arcade Charge Button
      ======================================================================== */
   const funSticker = document.getElementById('fun-sticker');
   if (funSticker) {
     funSticker.addEventListener('click', (e) => {
-      sfx.pop();
+      sfx.confetti(4);
       if (window.UfufuPlayground) {
         window.UfufuPlayground.burstConfetti(e.clientX, e.clientY, 28);
       }
@@ -439,7 +654,12 @@
       } catch {
         // ignore
       }
-      sfx.pop();
+      sfx.confetti(vibeCombo);
+      vibeCombo = (vibeCombo + 1) % PENTATONIC.length;
+      clearTimeout(vibeComboTimer);
+      vibeComboTimer = window.setTimeout(() => {
+        vibeCombo = 0;
+      }, 1500);
       if (window.UfufuPlayground) {
         window.UfufuPlayground.burstConfetti(e.clientX, e.clientY, 24);
       }
@@ -448,13 +668,13 @@
   }
 
   /* ========================================================================
-     8. Quick Contact Modal & Instant One-Click Copy
+     9. Quick Contact Modal & Instant One-Click Copy
      ======================================================================== */
   const contactModal = document.getElementById('contact-modal');
 
   document.querySelectorAll('[data-open-contact]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      sfx.click();
+      sfx.modalOpen();
       if (contactModal) contactModal.hidden = false;
     });
   });
@@ -462,7 +682,7 @@
   if (contactModal) {
     contactModal.addEventListener('click', (e) => {
       if (e.target === contactModal || e.target.closest('[data-close-modal]')) {
-        sfx.click();
+        sfx.modalClose();
         contactModal.hidden = true;
       }
     });
@@ -471,7 +691,10 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       finishBoot();
-      if (contactModal && !contactModal.hidden) contactModal.hidden = true;
+      if (contactModal && !contactModal.hidden) {
+        sfx.modalClose();
+        contactModal.hidden = true;
+      }
     }
   });
 
@@ -499,7 +722,7 @@
       const text = btn.dataset.copy || '';
       const label = btn.dataset.copyLabel || text;
       copyFast(text);
-      sfx.pop();
+      sfx.copy();
       if (window.UfufuPlayground) {
         window.UfufuPlayground.burstConfetti(e.clientX, e.clientY, 14);
       }

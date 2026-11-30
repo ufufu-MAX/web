@@ -412,8 +412,12 @@
       const halfH = s.h * 0.5;
 
       if (s.y + halfH > floorY) {
+        const impact = Math.abs(s.vy);
         s.y = floorY - halfH;
-        s.vy = -Math.abs(s.vy) * 0.62;
+        s.vy = -impact * 0.62;
+        if (impact > 180 && window.UfufuSfx && window.UfufuSfx.stickerBounce) {
+          window.UfufuSfx.stickerBounce(Math.min(1, impact / 600));
+        }
         if (Math.abs(s.vy) < 28) s.vy = 0;
         s.vx *= 0.92;
       }
@@ -651,10 +655,13 @@
 
     if (state.world === 'grid') {
       triggerGridWave(e.clientX, e.clientY, 1.15);
+      if (window.UfufuSfx && window.UfufuSfx.wave) window.UfufuSfx.wave();
     } else if (state.world === 'stickers') {
       spawnSticker(e.clientX, e.clientY);
+      if (window.UfufuSfx && window.UfufuSfx.stickerDrop) window.UfufuSfx.stickerDrop();
     } else {
       burstConfetti(e.clientX, e.clientY, 12);
+      if (window.UfufuSfx && window.UfufuSfx.liquid) window.UfufuSfx.liquid();
     }
   });
 

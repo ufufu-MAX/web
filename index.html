@@ -18,10 +18,10 @@
       }
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="style.css?v=20261129">
-  <script src="playground.js?v=20261129" defer></script>
-  <script src="games.js?v=20261129" defer></script>
-  <script src="app.js?v=20261129" defer></script>
+  <link rel="stylesheet" href="style.css?v=20261130">
+  <script src="playground.js?v=20261130" defer></script>
+  <script src="games.js?v=20261130" defer></script>
+  <script src="app.js?v=20261130" defer></script>
 </head>
 <body>
   <!-- Live Full-Viewport Interactive Stage -->
@@ -130,7 +130,7 @@
                   <span class="quick-game-icon" aria-hidden="true">🍄</span>
                   <span>
                     <strong>超级冒险</strong>
-                    <small>顶问号箱、踩蘑菇怪、一路冲旗杆</small>
+                    <small>5 大主题关卡：草地/矿洞/天空/夜城/城堡</small>
                   </span>
                 </span>
                 <span class="best-pill" data-best-for="mario">READY</span>
@@ -252,6 +252,15 @@
             </div>
           </div>
 
+          <div id="mario-stage-bar" class="stage-bar" role="group" aria-label="选择超级冒险关卡" hidden>
+            <span class="mono stage-bar-label">选关</span>
+            <button class="stage-pill is-active" type="button" data-mario-stage="0" aria-pressed="true">1-1 草地</button>
+            <button class="stage-pill" type="button" data-mario-stage="1" aria-pressed="false">1-2 矿洞</button>
+            <button class="stage-pill" type="button" data-mario-stage="2" aria-pressed="false">1-3 天空</button>
+            <button class="stage-pill" type="button" data-mario-stage="3" aria-pressed="false">1-4 夜城</button>
+            <button class="stage-pill" type="button" data-mario-stage="4" aria-pressed="false">1-5 城堡</button>
+          </div>
+
           <div class="canvas-frame">
             <canvas id="game-canvas" width="760" height="380" role="img" aria-label="小游戏主画布"></canvas>
             <div id="game-overlay" class="game-overlay">
@@ -358,7 +367,7 @@
       <button class="dock-btn" type="button" data-world-btn="stickers" aria-pressed="false">重力贴纸</button>
       <span class="dock-sep" aria-hidden="true"></span>
       <button id="dock-action" class="dock-btn dock-btn--fun" type="button">⚡ 发射波纹</button>
-      <button id="dock-sfx" class="dock-btn" type="button" aria-pressed="false">🔇 音效</button>
+      <button id="dock-sfx" class="dock-btn is-active" type="button" aria-pressed="true">🔊 音效开</button>
       <span class="dock-sep" aria-hidden="true"></span>
       <button id="dock-replay" class="dock-btn" type="button">↺ 重播开场</button>
       <button id="dock-zen" class="dock-btn" type="button">✨ 玩纯画布</button>
