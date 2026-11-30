@@ -720,7 +720,7 @@
     p: {
       x: 70, y: 240, vx: 0, vy: 0, w: 26, h: 32,
       onGround: false, face: 1, coyote: 0, leg: 0,
-      shield: false, invuln: 0,
+      shield: false, invuln: 0, ridingLift: null,
     },
     grounds: [],
     blocks: [],
@@ -772,7 +772,7 @@
     mario.p = {
       x: spawnX, y: 236, vx: 0, vy: 0, w: 26, h: 32,
       onGround: false, face: 1, coyote: 0, leg: 0,
-      shield: false, invuln: 0.6,
+      shield: false, invuln: 0.6, ridingLift: null,
     };
     mario.pops = [];
     mario.stars = [];
@@ -781,9 +781,15 @@
     mario.blocks = def.blocks.map(([x, y, type]) => ({ x, y, w: 34, h: 34, type, hit: false, bump: 0 }));
     mario.pipes = def.pipes.map(([x, y, w, h]) => ({ x, y, w, h }));
     mario.springs = def.springs.map(([x, y]) => ({ x, y, w: 30, h: 16, bounce: 0 }));
-    mario.moving = def.moving.map(([bx, by, w, h, axis, amp, spd, phase]) => ({
-      bx, by, x: bx, y: by, prevX: bx, prevY: by, w, h, axis, amp, spd: spd * speedBoost, phase,
-    }));
+    mario.moving = def.moving.map(([bx, by, w, h, axis, amp, spd, phase]) => {
+      const initWave = Math.sin(phase) * amp;
+      const ix = axis === 'x' ? bx + initWave : bx;
+      const iy = axis === 'y' ? by + initWave : by;
+      return {
+        bx, by, x: ix, y: iy, prevX: ix, prevY: iy, dx: 0, dy: 0,
+        w, h, axis, amp, spd: spd * speedBoost, phase,
+      };
+    });
     mario.coins = def.coins.map(([x, y]) => ({ x, y, taken: false }));
     mario.enemies = def.enemies.map(([kind, x, y, vx, minX, maxX]) => ({
       kind, x, y, vx: vx * speedBoost, vy: 0, w: 28, h: 28, alive: true, minX, maxX, hopTimer: Math.random() * 1.1,
@@ -802,12 +808,11 @@
     buildMarioStage(mario.stageIdx, Boolean(fromCheckpoint));
   }
 
-  function getMarioSolids() {
+  function getMarioStaticSolids() {
     const solids = [];
     mario.grounds.forEach((g) => solids.push({ x: g.x, y: 324, w: g.w, h: 80, kind: 'ground' }));
     mario.pipes.forEach((p) => solids.push({ ...p, kind: 'pipe' }));
     mario.blocks.forEach((b) => solids.push({ ...b, kind: 'block', ref: b }));
-    mario.moving.forEach((m) => solids.push({ x: m.x, y: m.y, w: m.w, h: m.h, kind: 'moving', ref: m }));
     return solids;
   }
 
@@ -818,6 +823,7 @@
       p.shield = false;
       p.invuln = 1.4;
       p.vy = -360;
+      p.ridingLift = null;
       sfx('shieldHit');
       mario.pops.push({ x: p.x + 13, y: p.y - 10, text: '护盾抵挡!', life: 0.9 });
       return;
@@ -825,13 +831,30 @@
     triggerGameOver(msg);
   }
 
-  function updateMario(dt) {
-    mario.time += dt;
-    const p = mario.p;
-    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+  function hitMarioBlock(blk) {
+    blk.bump = 1;
+    if (blk.type === 'star' && !blk.hit) {
+      blk.hit = true;
+      sfx('powerup');
+      mario.stars.push({ x: blk.x + 17, y: blk.y - 18, vx: 95, vy: -220, alive: true });
+      mario.pops.push({ x: blk.x + 17, y: blk.y - 10, text: '★ 护盾星!', life: 0.9 });
+    } else if (blk.type === 'q' && !blk.hit) {
+      blk.hit = true;
+      state.score += 100;
+      sfx('coin');
+      mario.pops.push({ x: blk.x + 17, y: blk.y - 6, text: '+100', life: 0.75 });
+    } else {
+      sfx('bump');
+    }
+  }
 
-    // Update moving platforms first & compute frame delta
-    mario.moving.forEach((m) => {
+  function stepMarioPhysics(stepDt, solids, left, right, jump) {
+    const p = mario.p;
+    mario.time += stepDt;
+
+    // 1. Advance moving platforms and record exact per-substep delta
+    for (let i = 0; i < mario.moving.length; i += 1) {
+      const m = mario.moving[i];
       m.prevX = m.x;
       m.prevY = m.y;
       const wave = Math.sin(mario.time * m.spd + m.phase) * m.amp;
@@ -839,101 +862,156 @@
       else m.y = m.by + wave;
       m.dx = m.x - m.prevX;
       m.dy = m.y - m.prevY;
-    });
+    }
 
-    const left = keys.ArrowLeft || keys.KeyA;
-    const right = keys.ArrowRight || keys.KeyD;
-    const jump = keys.Space || keys.ArrowUp || keys.KeyW;
+    // 2. Carry player seamlessly with currently ridden moving platform BEFORE input & jump
+    if (p.ridingLift) {
+      const lift = p.ridingLift;
+      if (lift.dx) {
+        p.x += lift.dx;
+        if (p.x < 10) p.x = 10;
+        for (let i = 0; i < solids.length; i += 1) {
+          const s = solids[i];
+          if (p.x < s.x + s.w && p.x + p.w > s.x && p.y < s.y + s.h && p.y + p.h > s.y) {
+            if (lift.dx > 0) p.x = s.x - p.w;
+            else p.x = s.x + s.w;
+          }
+        }
+      }
+      p.y = lift.y - p.h;
+      p.onGround = true;
+    }
 
+    // 3. Horizontal acceleration & jump trigger
     const maxSpeed = 258;
     if (left) {
-      p.vx = Math.max(-maxSpeed, p.vx - 1480 * dt);
+      p.vx = Math.max(-maxSpeed, p.vx - 1480 * stepDt);
       p.face = -1;
     } else if (right) {
-      p.vx = Math.min(maxSpeed, p.vx + 1480 * dt);
+      p.vx = Math.min(maxSpeed, p.vx + 1480 * stepDt);
       p.face = 1;
     } else {
-      p.vx *= Math.pow(0.0008, dt);
+      p.vx *= Math.pow(0.0008, stepDt);
       if (Math.abs(p.vx) < 8) p.vx = 0;
     }
 
     if (p.onGround) p.coyote = 0.11;
-    else p.coyote = Math.max(0, p.coyote - dt);
+    else p.coyote = Math.max(0, p.coyote - stepDt);
 
     if (jump && p.coyote > 0) {
       p.vy = -575;
       p.onGround = false;
       p.coyote = 0;
+      p.ridingLift = null;
       sfx('jump');
     }
 
-    p.vy += 1480 * dt;
-    const solids = getMarioSolids();
+    const activeLift = p.ridingLift;
 
-    // Horizontal move & collision
-    p.x += p.vx * dt;
+    // 4. Horizontal movement & STATIC solid collision only
+    //    (Moving platforms are one-way lifts so they NEVER eject/teleport the player sideways!)
+    p.x += p.vx * stepDt;
     if (p.x < 10) p.x = 10;
-    solids.forEach((s) => {
+    for (let i = 0; i < solids.length; i += 1) {
+      const s = solids[i];
       if (p.x < s.x + s.w && p.x + p.w > s.x && p.y < s.y + s.h && p.y + p.h > s.y) {
         if (p.vx > 0) p.x = s.x - p.w;
         else if (p.vx < 0) p.x = s.x + s.w;
         p.vx = 0;
       }
-    });
+    }
 
-    // Vertical move & collision
-    p.y += p.vy * dt;
-    p.onGround = false;
-    let standingLift = null;
-    solids.forEach((s) => {
-      if (p.x < s.x + s.w && p.x + p.w > s.x && p.y < s.y + s.h && p.y + p.h > s.y) {
-        if (p.vy >= 0) {
-          p.y = s.y - p.h;
-          p.vy = 0;
-          p.onGround = true;
-          if (s.kind === 'moving') standingLift = s.ref;
-        } else if (p.vy < 0) {
-          p.y = s.y + s.h;
-          p.vy = 40;
-          if (s.kind === 'block' && s.ref) {
-            const blk = s.ref;
-            blk.bump = 1;
-            if (blk.type === 'star' && !blk.hit) {
-              blk.hit = true;
-              sfx('powerup');
-              mario.stars.push({ x: blk.x + 17, y: blk.y - 18, vx: 95, vy: -220, alive: true });
-              mario.pops.push({ x: blk.x + 17, y: blk.y - 10, text: '★ 护盾星!', life: 0.9 });
-            } else if (blk.type === 'q' && !blk.hit) {
-              blk.hit = true;
-              state.score += 100;
-              sfx('coin');
-              mario.pops.push({ x: blk.x + 17, y: blk.y - 6, text: '+100', life: 0.75 });
-            } else {
-              sfx('bump');
+    // 5. Vertical movement & collision
+    if (activeLift && p.x + p.w > activeLift.x + 2 && p.x < activeLift.x + activeLift.w - 2) {
+      // Remain cleanly seated on the lift through both upward and downward travel
+      p.y = activeLift.y - p.h;
+      p.vy = 0;
+      p.onGround = true;
+      p.ridingLift = activeLift;
+      for (let i = 0; i < solids.length; i += 1) {
+        const s = solids[i];
+        if (p.x < s.x + s.w && p.x + p.w > s.x && p.y < s.y + s.h && p.y + p.h > s.y) {
+          if (activeLift.dy < 0) {
+            p.y = s.y + s.h;
+            p.ridingLift = null;
+            p.onGround = false;
+          } else {
+            p.y = s.y - p.h;
+            p.ridingLift = null;
+            p.onGround = true;
+          }
+        }
+      }
+    } else {
+      p.ridingLift = null;
+      const prevBottom = p.y + p.h;
+      p.vy = Math.min(760, p.vy + 1480 * stepDt);
+      p.y += p.vy * stepDt;
+      p.onGround = false;
+
+      // 5a. Static solids vertical collision
+      for (let i = 0; i < solids.length; i += 1) {
+        const s = solids[i];
+        if (p.x < s.x + s.w && p.x + p.w > s.x && p.y < s.y + s.h && p.y + p.h > s.y) {
+          if (p.vy >= 0) {
+            p.y = s.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          } else if (p.vy < 0) {
+            p.y = s.y + s.h;
+            p.vy = 40;
+            if (s.kind === 'block' && s.ref) hitMarioBlock(s.ref);
+          }
+        }
+      }
+
+      // 5b. One-way swept landing onto moving platforms (anti-tunneling, zero edge teleport)
+      if (!p.onGround && p.vy >= 0) {
+        for (let i = 0; i < mario.moving.length; i += 1) {
+          const m = mario.moving[i];
+          if (p.x + p.w > m.x + 2 && p.x < m.x + m.w - 2) {
+            if (prevBottom <= m.prevY + 8 && p.y + p.h >= m.y - 1) {
+              p.y = m.y - p.h;
+              p.vy = 0;
+              p.onGround = true;
+              p.ridingLift = m;
+              break;
             }
           }
         }
       }
-    });
-
-    // Carry player smoothly with moving platform
-    if (standingLift) {
-      p.x += standingLift.dx || 0;
-      p.y += standingLift.dy || 0;
     }
 
-    // Bounce Springs
-    mario.springs.forEach((sp) => {
-      if (sp.bounce > 0) sp.bounce = Math.max(0, sp.bounce - dt * 5);
+    // 6. Bounce Springs (checked per substep so high falls never tunnel past springs)
+    for (let i = 0; i < mario.springs.length; i += 1) {
+      const sp = mario.springs[i];
+      if (sp.bounce > 0) sp.bounce = Math.max(0, sp.bounce - stepDt * 5);
       if (p.vy >= -20 && p.x + p.w > sp.x && p.x < sp.x + sp.w && p.y + p.h >= sp.y - 2 && p.y + p.h <= sp.y + sp.h + 10) {
         p.y = sp.y - p.h;
         p.vy = -790;
         p.onGround = false;
+        p.ridingLift = null;
         sp.bounce = 1;
         sfx('spring');
         mario.pops.push({ x: sp.x + 15, y: sp.y - 12, text: 'BOING!', life: 0.6 });
       }
-    });
+    }
+  }
+
+  function updateMario(dt) {
+    const p = mario.p;
+    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+
+    const left = keys.ArrowLeft || keys.KeyA;
+    const right = keys.ArrowRight || keys.KeyD;
+    const jump = keys.Space || keys.ArrowUp || keys.KeyW;
+
+    const solids = getMarioStaticSolids();
+    const subSteps = Math.max(1, Math.ceil(dt / 0.01));
+    const stepDt = dt / subSteps;
+    for (let step = 0; step < subSteps; step += 1) {
+      stepMarioPhysics(stepDt, solids, left, right, jump);
+    }
 
     // Bouncing Shield Stars
     mario.stars.forEach((st) => {
@@ -1016,6 +1094,7 @@
         if (p.vy > 0 && p.y + p.h - p.vy * dt <= e.y + 16) {
           e.alive = false;
           p.vy = -390;
+          p.ridingLift = null;
           state.score += e.kind === 'hopper' ? 200 : 150;
           sfx('stomp');
           mario.pops.push({ x: e.x + 14, y: e.y - 6, text: e.kind === 'hopper' ? '+200' : '+150', life: 0.75 });
